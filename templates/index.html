@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Silent Loop Detector</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <h1>🕸️ Silent Loop Detector Dashboard</h1>
+
+    <div class="top-bar">
+        <form id="ifaceForm">
+            <label>Select Interface:</label>
+            <select id="interface" name="interface">
+                {% for iface in interfaces %}
+                <option value="{{ iface }}">{{ iface }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit">Start Capture</button>
+            <button type="button" onclick="stopCapture()">Stop</button>
+        </form>
+        <p id="status"></p>
+    </div>
+
+    <div class="container">
+        <div class="panel summary">
+            <h2>Summary</h2>
+            <p>Total Packets: <span id="totalPackets">0</span></p>
+            <p>Suspected Loops: <span id="suspectedLoops">0</span></p>
+            <p>Unique Flows: <span id="uniqueFlows">0</span></p>
+        </div>
+
+        <div class="panel loops">
+            <h2>Detected Loops</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time</th><th>Source</th><th>Destination</th><th>TTL Δ</th><th>Loop</th>
+                    </tr>
+                </thead>
+                <tbody id="loopTable"></tbody>
+            </table>
+        </div>
+
+        <div class="panel graph">
+            <h2>TTL Variations</h2>
+            <canvas id="ttlChart"></canvas>
+        </div>
+    </div>
+
+<script>
+const statusText = document.getElementById("status");
+const ctx = document.getElementById("ttlChart").getContext("2d");
+let chart = new Chart(ctx, {
+    type: "line",
+    data: { labels: [], datasets: [{ label: "TTL Change", data: [] }] },
+    options: { scales: { y: { beginAtZero: true } } }
+});
+
+document.getElementById("ifaceForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const iface = document.getElementById("interface").value;
+    const res = await fetch("/start", { method: "POST", body: new URLSearchParams({ interface: iface }) });
+    const data = await res.json();
+    statusText.innerText = data.status;
+});
+
+async function stopCapture() {
+    const res = await fetch("/stop");
+    const data = await res.json();
+    statusText.innerText = data.status;
+}
+
+async function refreshData() {
+    const res = await fetch("/data");
+    const data = await res.json();
+
+    document.getElementById("totalPackets").innerText = data.stats.total_packets;
+    document.getElementById("suspectedLoops").innerText = data.stats.suspected_loops;
+    document.getElementById("uniqueFlows").innerText = data.stats.unique_flows;
+
+    const tbody = document.getElementById("loopTable");
+    tbody.innerHTML = "";
+    data.packets.forEach(p => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${p.timestamp}</td><td>${p.src}</td><td>${p.dst}</td>
+                        <td>${p.ttl_change}</td><td>${p.suspect ? "⚠️" : "—"}</td>`;
+        if (p.suspect) tr.classList.add("alert-row");
+        tbody.appendChild(tr);
+    });
+
+    chart.data.labels = data.graph.timestamps;
+    chart.data.datasets[0].data = data.graph.ttl_changes;
+    chart.update();
+}
+setInterval(refreshData, 3000);
+</script>
+</body>
+</html>
