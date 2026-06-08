@@ -3,13 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <title>Silent Loop Detector</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!--<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">-->
+    <link rel="stylesheet" href="../static/styles.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
-    <h1>🕸️ Silent Loop Detector Dashboard</h1>
+    <header>
+        <h1>Silent Loop Detector</h1>
+    </header>
 
-    <div class="top-bar">
+    <section class="controls">
         <form id="ifaceForm">
             <label>Select Interface:</label>
             <select id="interface" name="interface">
@@ -20,42 +24,89 @@
             <button type="submit">Start Capture</button>
             <button type="button" onclick="stopCapture()">Stop</button>
         </form>
-        <p id="status"></p>
-    </div>
+        <p id="status">Idle</p>
+    </section>
 
-    <div class="container">
+    <main class="container">
         <div class="panel summary">
             <h2>Summary</h2>
-            <p>Total Packets: <span id="totalPackets">0</span></p>
-            <p>Suspected Loops: <span id="suspectedLoops">0</span></p>
-            <p>Unique Flows: <span id="uniqueFlows">0</span></p>
+            <div class="stats">
+                <div class="stat-card">
+                    <p>Total Packets</p>
+                    <span id="totalPackets">0</span>
+                </div>
+                <div class="stat-card">
+                    <p>Suspected Loops</p>
+                    <span id="suspectedLoops">0</span>
+                </div>
+                <div class="stat-card">
+                    <p>Unique Flows</p>
+                    <span id="uniqueFlows">0</span>
+                </div>
+            </div>
         </div>
 
         <div class="panel loops">
             <h2>Detected Loops</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Time</th><th>Source</th><th>Destination</th><th>TTL Δ</th><th>Loop</th>
-                    </tr>
-                </thead>
-                <tbody id="loopTable"></tbody>
-            </table>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th><th>Source</th><th>Destination</th><th>TTL Δ</th><th>Loop</th>
+                        </tr>
+                    </thead>
+                    <tbody id="loopTable"></tbody>
+                </table>
+            </div>
         </div>
 
         <div class="panel graph">
             <h2>TTL Variations</h2>
             <canvas id="ttlChart"></canvas>
         </div>
-    </div>
+    </main>
 
 <script>
 const statusText = document.getElementById("status");
 const ctx = document.getElementById("ttlChart").getContext("2d");
+
+// Gradient fill
+const gradient = ctx.createLinearGradient(0,0,0,400);
+gradient.addColorStop(0, 'rgba(102,252,241,0.5)');
+gradient.addColorStop(1, 'rgba(102,252,241,0)');
+
 let chart = new Chart(ctx, {
     type: "line",
-    data: { labels: [], datasets: [{ label: "TTL Change", data: [] }] },
-    options: { scales: { y: { beginAtZero: true } } }
+    data: {
+        labels: [],
+        datasets: [{
+            label: "TTL Change",
+            data: [],
+            borderColor: "#66fcf1",
+            backgroundColor: gradient,
+            fill: true,
+            tension: 0.4,
+            pointRadius: 3,
+            pointHoverRadius: 6
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { labels: { color: "#66fcf1" } },
+            tooltip: {
+                mode: 'index',
+                intersect: false,
+                backgroundColor: '#1f2833',
+                titleColor: '#66fcf1',
+                bodyColor: '#c5c6c7'
+            }
+        },
+        scales: {
+            x: { ticks: { color: "#c5c6c7" }, grid: { color: "#1f2833" } },
+            y: { beginAtZero: true, ticks: { color: "#c5c6c7" }, grid: { color: "#1f2833" } }
+        }
+    }
 });
 
 document.getElementById("ifaceForm").addEventListener("submit", async (e) => {
